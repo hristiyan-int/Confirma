@@ -1,0 +1,30 @@
+# Node / PNPM / Bun
+node_modules/
+pnpm-lock.yaml
+
+# Laravel
+backend/vendor/
+backend/storage/
+backend/bootstrap/cache/
+backend/node_modules/
+backend/.env
+backend/.env.*
+backend/.phpunit.result.cache
+
+# Frontend build artifacts
+frontend/.next/
+frontend/out/
+frontend/dist/
+frontend/build/
+frontend/.env
+frontend/.env.*
+
+# General
+.env
+.env.*
+.DS_Store
+coverage/
+logs/
+.vscode/
+.idea/
+.cache/
