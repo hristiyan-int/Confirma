@@ -9,17 +9,19 @@ import { bg } from 'date-fns/locale';
 import { bookingAPI } from '@/lib/api';
 import { useBookingStore } from '@/store/bookingStore';
 import toast from 'react-hot-toast';
-import { ChevronRight, Clock, ChevronDown, Check } from 'lucide-react';
+import { ChevronDown, Check } from 'lucide-react';
 import { Listbox, Transition } from '@headlessui/react';
 
 interface BookingSidebarProps {
   isOpen: boolean;
-  slot: TimeSlot | null;
+  slot?: TimeSlot | null;
   currentDate: Date;
   onClose: () => void;
+  mode?: 'booking' | 'menu';
+  menuContent?: React.ReactNode;
 }
 
-export function BookingSidebar({ isOpen, slot, currentDate, onClose }: BookingSidebarProps) {
+export function BookingSidebar({ isOpen, slot = null, currentDate, onClose, mode = 'booking', menuContent }: BookingSidebarProps) {
   const [userName, setUserName] = useState('');
   const [duration, setDuration] = useState(30); // Duration in minutes (default 30)
   const [isBooking, setIsBooking] = useState(false);
@@ -51,9 +53,9 @@ export function BookingSidebar({ isOpen, slot, currentDate, onClose }: BookingSi
   };
 
   // Get available end time options based on start time (all 30-min intervals up to 18:00)
-  const getDurationOptions = () => {
+  const getDurationOptions = (): { value: number; label: string }[] => {
     const maxDuration = getMaxDuration();
-    const options = [];
+    const options: { value: number; label: string }[] = [];
 
     if (!currentSlot) return options;
 
@@ -139,12 +141,15 @@ export function BookingSidebar({ isOpen, slot, currentDate, onClose }: BookingSi
     }
   }, [isOpen]);
 
-  if (!currentSlot || !shouldRender) return null;
+  if (!shouldRender) return null;
+  if (mode === 'booking' && !currentSlot) return null;
 
-  const isAvailable = currentSlot.status === 'available' || currentSlot.status === 'свободен';
-  const maxDuration = getMaxDuration();
-  const durationOptions = getDurationOptions();
+  const status = currentSlot?.status as string;
+  const isAvailable = currentSlot?.status === 'available' || status === 'свободен';
+  const maxDuration = mode === 'booking' && currentSlot ? getMaxDuration() : 0;
+  const durationOptions = mode === 'booking' && currentSlot ? getDurationOptions() : [];
   const canBook = maxDuration > 0 && durationOptions.length > 0;
+  const timeRange = currentSlot ? `${currentSlot.time} - ${getEndTime()}` : '';
 
   const handleBooking = async () => {
     if (!userName.trim()) {
@@ -330,13 +335,13 @@ export function BookingSidebar({ isOpen, slot, currentDate, onClose }: BookingSi
 
       // Find the start of the booking (go backwards from current slot)
       let startIndex = currentSlot.hour;
-      while (startIndex > 0 && slots[startIndex - 1]?.userName === userName && (slots[startIndex - 1]?.status === 'reserved' || slots[startIndex - 1]?.status === 'резервиран')) {
+      while (startIndex > 0 && slots[startIndex - 1]?.userName === userName && (slots[startIndex - 1]?.status === 'reserved' || (slots[startIndex - 1]?.status as string) === 'резервиран')) {
         startIndex--;
       }
 
       // Find the end of the booking (go forwards from current slot)
       let endIndex = currentSlot.hour;
-      while (endIndex < slots.length - 1 && slots[endIndex + 1]?.userName === userName && (slots[endIndex + 1]?.status === 'reserved' || slots[endIndex + 1]?.status === 'резервиран')) {
+      while (endIndex < slots.length - 1 && slots[endIndex + 1]?.userName === userName && (slots[endIndex + 1]?.status === 'reserved' || (slots[endIndex + 1]?.status as string) === 'резервиран')) {
         endIndex++;
       }
 
@@ -374,7 +379,7 @@ export function BookingSidebar({ isOpen, slot, currentDate, onClose }: BookingSi
     <>
       {/* Backdrop */}
       <div
-        className={`fixed inset-0 bg-slate-900/60 backdrop-blur-md z-50 transition-opacity ${
+        className={`fixed inset-0 bg-slate-900/10 backdrop-blur-sm z-50 transition-opacity ${
           shouldAnimate ? 'opacity-100' : 'opacity-0 pointer-events-none'
         }`}
         style={{
@@ -386,276 +391,178 @@ export function BookingSidebar({ isOpen, slot, currentDate, onClose }: BookingSi
 
       {/* Sidebar panel */}
       <div
-        className="fixed inset-y-0 right-0 w-screen max-w-full sm:max-w-xl lg:max-w-2xl z-50"
+        className="fixed inset-y-0 right-0 w-full max-w-[340px] z-50"
         style={{
           transform: shouldAnimate ? 'translateX(0)' : 'translateX(100%)',
           transition: 'transform 900ms cubic-bezier(0.16, 1, 0.3, 1)',
           willChange: 'transform'
         }}
       >
-        <div className="h-full">
-                  <div className={`flex h-full flex-col shadow-2xl relative overflow-hidden ${
-                    isAvailable
-                      ? 'bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-700'
-                      : 'bg-gradient-to-br from-rose-500 via-rose-600 to-pink-700'
-                  }`}>
-                    {/* Decorative circles */}
-                    <div className="absolute top-0 right-0 w-64 sm:w-96 h-64 sm:h-96 bg-white/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2"></div>
-                    <div className="absolute bottom-0 left-0 w-64 sm:w-96 h-64 sm:h-96 bg-black/10 rounded-full blur-3xl translate-y-1/2 -translate-x-1/2"></div>
-
-                    {/* Content */}
-                    <div className="flex-1 overflow-y-auto flex flex-col justify-center px-4 sm:px-6 md:px-8 py-4 sm:py-6 md:py-8 relative z-10 gap-3 sm:gap-4 md:gap-5">
-
-                      {/* Mobile Close Button - Top Left */}
-                      <button
-                        onClick={onClose}
-                        className="absolute top-4 left-4 sm:hidden p-2 bg-white/20 hover:bg-white/30 rounded-full transition-colors backdrop-blur-sm"
-                        aria-label="Close sidebar"
-                      >
-                        <ChevronRight className="h-6 w-6 text-white" />
-                      </button>
-
-                      {/* Status Badge - Top */}
-                      <div className="flex justify-center">
-                        <div
-                          className={`inline-flex items-center gap-2 rounded-xl font-normal text-xs sm:text-sm uppercase tracking-wide border-2 ${
-                            isAvailable
-                              ? 'bg-white text-emerald-700 border-emerald-400'
-                              : 'bg-white text-rose-700 border-rose-400'
-                          }`}
-                          style={{ padding: '0.4rem 1rem' }}
-                        >
-                          <div className={`w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full ${
-                            isAvailable ? 'bg-emerald-500' : 'bg-rose-500'
-                          }`} />
-                          {isAvailable ? 'Свободен' : 'Резервиран'}
-                        </div>
-                      </div>
-
-                      {/* Date - Calendar Widget Style */}
-                      <div className="w-full flex justify-center">
-                        <div className="bg-white/95 backdrop-blur-sm rounded-xl sm:rounded-2xl shadow-xl max-w-xs w-full overflow-hidden">
-                          {/* Colored Header Bar */}
-                          <div className={`px-3 sm:px-4 py-1.5 sm:py-2 ${
-                            isAvailable
-                              ? 'bg-gradient-to-r from-emerald-500 to-teal-500'
-                              : 'bg-gradient-to-r from-rose-500 to-pink-500'
-                          }`}>
-                            <div className="text-center">
-                              <div className="text-xs font-bold text-white/90 uppercase tracking-wide">
-                                {format(currentDate, 'MMMM yyyy', { locale: bg })}
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* Main Content */}
-                          <div className="px-4 sm:px-6 py-3 sm:py-4">
-                            <div className="text-center space-y-1">
-                              <div className="text-3xl sm:text-4xl font-black text-gray-900 leading-none">
-                                {format(currentDate, 'dd')}
-                              </div>
-                              <div className="text-sm sm:text-base font-bold text-gray-600 uppercase tracking-wide">
-                                {format(currentDate, 'EEEE', { locale: bg })}
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Time Range */}
-                      <div className="w-full">
-                        <div className="text-center space-y-3 sm:space-y-4">
-                          <div className="text-xs font-bold text-white/60 uppercase tracking-wide">Часови Интервал</div>
-
-                          <div className="flex flex-col items-center gap-2 sm:gap-3">
-                            <div className="flex items-center gap-3 sm:gap-4">
-                              <div className="text-sm sm:text-base font-semibold text-white/60 uppercase">от</div>
-                              <div className="text-4xl sm:text-5xl md:text-6xl font-black text-white tracking-tight drop-shadow-2xl">
-                                {currentSlot.time}
-                              </div>
-                            </div>
-
-                            <div className="flex items-center gap-3 sm:gap-4">
-                              <div className="text-sm sm:text-base font-semibold text-white/60 uppercase">до</div>
-                              <div className="text-4xl sm:text-5xl md:text-6xl font-black text-white tracking-tight drop-shadow-2xl ml-3 sm:ml-4">
-                                {getEndTime()}
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="text-sm sm:text-base font-medium text-white/70">
-                            {duration < 60 ? `${duration} минути` : `${duration / 60} ${duration / 60 === 1 ? 'час' : 'часа'}`} сесия
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Duration Selector - Only show for available slots */}
-                      {isAvailable && (
-                        <div className="w-full flex justify-center">
-                          <div className="bg-white/95 backdrop-blur-sm rounded-xl sm:rounded-2xl px-4 sm:px-6 py-4 sm:py-5 shadow-xl max-w-xs sm:max-w-sm w-full">
-                            <div className="space-y-3">
-                              <div className="flex items-center justify-center gap-2 text-xs sm:text-sm font-bold text-gray-600 uppercase tracking-wide">
-                                <Clock className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                                <span>Крайно време</span>
-                              </div>
-
-                              <Listbox value={duration} onChange={setDuration} disabled={isBooking}>
-                                {({ open }) => {
-                                  // Update button position when dropdown opens
-                                  if (open && buttonRef.current) {
-                                    const rect = buttonRef.current.getBoundingClientRect();
-                                    if (!buttonRect || rect.top !== buttonRect.top || rect.left !== buttonRect.left) {
-                                      setButtonRect(rect);
-                                    }
-                                  }
-
-                                  return (
-                                    <div className="relative">
-                                      <Listbox.Button
-                                        ref={buttonRef}
-                                        className="relative w-full cursor-pointer rounded-lg bg-white py-2.5 pl-3 pr-10 text-left border-2 border-gray-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                                      >
-                                        <span className="block truncate text-base sm:text-lg font-semibold text-gray-900">
-                                          {getDurationOptions().find(opt => opt.value === duration)?.label || getEndTime()}
-                                        </span>
-                                        <span className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2.5">
-                                          <ChevronDown className={`h-4 w-4 sm:h-5 sm:w-5 text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
-                                        </span>
-                                      </Listbox.Button>
-
-                                      {open && buttonRect && typeof window !== 'undefined' && createPortal(
-                                        <Transition
-                                          as={Fragment}
-                                          show={open}
-                                          leave="transition ease-in duration-100"
-                                          leaveFrom="opacity-100"
-                                          leaveTo="opacity-0"
-                                        >
-                                          <Listbox.Options
-                                            className="fixed z-[9999] overflow-auto rounded-xl bg-white py-1 text-base shadow-2xl ring-1 ring-black ring-opacity-5 focus:outline-none"
-                                            style={{
-                                              top: `${buttonRect.bottom + 8}px`,
-                                              left: `${buttonRect.left}px`,
-                                              width: `${buttonRect.width}px`,
-                                              maxHeight: getDurationOptions().length > 5 ? '240px' : 'auto',
-                                            }}
-                                          >
-                                            {getDurationOptions().map((option) => (
-                                              <Listbox.Option
-                                                key={option.value}
-                                                value={option.value}
-                                                className={({ active }) =>
-                                                  `relative cursor-pointer select-none py-3 pl-10 pr-4 transition-colors ${
-                                                    active ? 'bg-emerald-100 text-emerald-900' : 'text-gray-900'
-                                                  }`
-                                                }
-                                              >
-                                                {({ selected }) => (
-                                                  <>
-                                                    <span className={`block truncate text-base ${selected ? 'font-bold' : 'font-semibold'}`}>
-                                                      {option.label}
-                                                    </span>
-                                                    {selected ? (
-                                                      <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-emerald-600">
-                                                        <Check className="h-5 w-5" aria-hidden="true" />
-                                                      </span>
-                                                    ) : null}
-                                                  </>
-                                                )}
-                                              </Listbox.Option>
-                                            ))}
-                                          </Listbox.Options>
-                                        </Transition>,
-                                        document.body
-                                      )}
-                                    </div>
-                                  );
-                                }}
-                              </Listbox>
-
-                              {/* Warning when no duration options available (18:00) */}
-                              {durationOptions.length === 0 && (
-                                <div className="mt-3 p-2 bg-amber-50 border border-amber-200 rounded-lg">
-                                  <p className="text-xs sm:text-sm text-amber-800 text-center font-medium">
-                                    Не може да се прави резервация след 18:00 часа
-                                  </p>
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      )}
-
-                      {/* User Info / Input Section */}
-                      <div className="w-full flex justify-center">
-                        {/* Reserved User Info */}
-                        {!isAvailable && currentSlot.userName && (
-                          <div className="bg-white/95 backdrop-blur-sm rounded-xl sm:rounded-2xl px-4 sm:px-6 py-4 sm:py-5 shadow-xl max-w-xs sm:max-w-sm w-full">
-                            <div className="text-center space-y-1.5 sm:space-y-2">
-                              <div className="text-xs font-bold text-gray-400 uppercase tracking-wide">Резервирано от</div>
-                              <div className="text-xl sm:text-2xl font-bold text-gray-900 break-words">
-                                {currentSlot.userName}
-                              </div>
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Name Input for Available */}
-                        {isAvailable && (
-                          <div className="bg-white/95 backdrop-blur-sm rounded-xl sm:rounded-2xl px-4 sm:px-6 py-5 sm:py-6 shadow-xl max-w-xs sm:max-w-sm w-full">
-                            <div className="px-2">
-                              <input
-                                id="userName"
-                                type="text"
-                                value={userName}
-                                onChange={(e) => setUserName(e.target.value)}
-                                placeholder="Вашето Име"
-                                className="block w-full px-2 text-xl sm:text-2xl font-semibold text-gray-900 placeholder:text-gray-400 outline-none focus:outline-none focus:ring-0 ring-0 text-center border-0 bg-transparent"
-                                style={{ outline: 'none', boxShadow: 'none', height: '40px', lineHeight: '40px' }}
-                                disabled={isBooking}
-                              />
-                            </div>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Action Buttons */}
-                      <div className="w-full flex justify-center">
-                        {isAvailable ? (
-                          <button
-                            type="button"
-                            onClick={handleBooking}
-                            disabled={isBooking || !userName.trim() || !canBook}
-                            className="w-full max-w-xs sm:max-w-sm px-6 sm:px-8 py-3 sm:py-4 rounded-lg sm:rounded-xl font-bold text-lg sm:text-xl tracking-wide bg-white text-emerald-600 hover:bg-emerald-50 hover:scale-105 active:scale-100 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-300 shadow-xl hover:shadow-emerald-500/50 border-3 border-emerald-600/20"
-                            style={{ fontFamily: 'var(--font-inter)' }}
-                          >
-                            {isBooking ? 'Потвърждаване...' : 'Потвърди'}
-                          </button>
-                        ) : (
-                          <div className="w-full max-w-md flex flex-col gap-2 sm:gap-3">
-                            <button
-                              type="button"
-                              onClick={handleCancelBooking}
-                              disabled={isCanceling}
-                              className="w-full px-4 sm:px-6 py-2.5 sm:py-3 rounded-lg sm:rounded-xl font-semibold text-base sm:text-lg tracking-wide bg-white text-rose-600 hover:bg-rose-50 hover:scale-105 active:scale-100 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-300 shadow-lg hover:shadow-rose-500/50 border-2 border-rose-600/20"
-                              style={{ fontFamily: 'var(--font-inter)' }}
-                            >
-                              {isCanceling ? 'Анулиране...' : 'Анулиране на избрания период'}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={handleCancelEntireMeeting}
-                              disabled={isCanceling}
-                              className="w-full px-4 sm:px-6 py-2.5 sm:py-3 rounded-lg sm:rounded-xl font-semibold text-base sm:text-lg tracking-wide bg-white text-rose-700 hover:bg-rose-100 hover:scale-105 active:scale-100 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-300 shadow-lg hover:shadow-rose-500/50 border-2 border-rose-700/30"
-                              style={{ fontFamily: 'var(--font-inter)' }}
-                            >
-                              {isCanceling ? 'Анулиране...' : 'Анулиране на цялата среща'}
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
+        <div className="h-full flex items-center justify-center px-6">
+          <div className="relative flex flex-col justify-center rounded-[32px] bg-[#E8EDF2] shadow-[0_20px_60px_rgba(0,0,0,0.15)] overflow-y-auto w-full" style={{ minHeight: '600px', maxHeight: '90vh' }}>
+            <div className="flex flex-col gap-8 p-8 text-center items-center">
+              {mode === 'menu' ? (
+                menuContent
+              ) : (
+                <>
+                  <div className="space-y-1">
+                    <p className="text-2xl font-semibold text-slate-800">{timeRange}</p>
                   </div>
+
+              <div className="space-y-6 w-full max-w-[240px]">
+                <div className="space-y-2 text-left">
+                  <label className="text-xs text-slate-500">Descriptor:</label>
+                  <div className="rounded-2xl bg-slate-200/40 px-4 py-4 text-sm text-slate-600 text-center">
+                    {isAvailable ? 'Available slot' : 'Reserved slot'}
+                  </div>
+                </div>
+
+                <div className="space-y-2 text-left">
+                  <label className="text-xs text-slate-500">Вашето име:</label>
+                  {isAvailable ? (
+                    <input
+                      id="userName"
+                      type="text"
+                      value={userName}
+                      onChange={(e) => setUserName(e.target.value)}
+                      placeholder="Въведете име"
+                      className="w-full rounded-2xl bg-white px-4 py-4 text-sm text-slate-700 placeholder:text-slate-400 text-center focus:outline-none focus:ring-0 border-0 disabled:opacity-50 transition-all"
+                      disabled={isBooking}
+                    />
+                  ) : (
+                    <div className="rounded-2xl bg-white px-4 py-4 text-sm text-slate-700 text-center">
+                      {currentSlot.userName || 'Резервирано'}
+                    </div>
+                  )}
+                </div>
+
+                {isAvailable && (
+                  <div className="space-y-2 text-left">
+                    <label className="text-xs text-slate-500">End time:</label>
+                    <Listbox value={duration} onChange={setDuration} disabled={isBooking}>
+                      {({ open }) => {
+                        if (open && buttonRef.current) {
+                          const rect = buttonRef.current.getBoundingClientRect();
+                          if (!buttonRect || rect.top !== buttonRect.top || rect.left !== buttonRect.left) {
+                            setButtonRect(rect);
+                          }
+                        }
+
+                        return (
+                          <div className="relative">
+                            <Listbox.Button
+                              ref={buttonRef}
+                              className="relative w-full cursor-pointer rounded-2xl bg-white py-4 pl-4 pr-10 text-center text-sm text-slate-700 transition focus:outline-none border-0 disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                              <span className="block truncate">
+                                {getDurationOptions().find(opt => opt.value === duration)?.label || getEndTime()}
+                              </span>
+                              <span className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400">
+                                <ChevronDown className={`h-4 w-4 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+                              </span>
+                            </Listbox.Button>
+
+                            {open && buttonRect && typeof window !== 'undefined' && createPortal(
+                              <Transition
+                                as={Fragment}
+                                show={open}
+                                leave="transition ease-in duration-100"
+                                leaveFrom="opacity-100"
+                                leaveTo="opacity-0"
+                              >
+                                <Listbox.Options
+                                  className="fixed z-[9999] overflow-auto rounded-2xl bg-white py-1 text-sm shadow-lg focus:outline-none"
+                                  style={{
+                                    top: `${buttonRect.bottom + 8}px`,
+                                    left: `${buttonRect.left}px`,
+                                    width: `${buttonRect.width}px`,
+                                    maxHeight: getDurationOptions().length > 5 ? '240px' : 'auto',
+                                  }}
+                                >
+                                  {getDurationOptions().map((option) => (
+                                    <Listbox.Option
+                                      key={option.value}
+                                      value={option.value}
+                                      className={({ active }) =>
+                                        `relative cursor-pointer select-none py-2.5 pl-10 pr-4 transition-colors ${
+                                          active ? 'bg-slate-100 text-slate-900' : 'text-slate-700'
+                                        }`
+                                      }
+                                    >
+                                      {({ selected }) => (
+                                        <>
+                                          <span className={`block truncate text-sm ${selected ? 'font-semibold text-slate-900' : 'font-normal'}`}>
+                                            {option.label}
+                                          </span>
+                                          {selected ? (
+                                            <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-900">
+                                              <Check className="h-4 w-4" aria-hidden="true" />
+                                            </span>
+                                          ) : null}
+                                        </>
+                                      )}
+                                    </Listbox.Option>
+                                  ))}
+                                </Listbox.Options>
+                              </Transition>,
+                              document.body
+                            )}
+                          </div>
+                        );
+                      }}
+                    </Listbox>
+
+                    {durationOptions.length === 0 && (
+                      <p className="text-xs text-center text-amber-600">Не може да се прави резервация след 18:00 часа</p>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-col items-center gap-3 mt-auto pt-8 w-full max-w-[200px]">
+                {isAvailable ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleBooking}
+                      disabled={isBooking || !userName.trim() || !canBook}
+                      className="w-full rounded-full px-6 py-4 text-base font-medium bg-[#5B9FED] text-white hover:bg-[#4A8FDC] disabled:opacity-50 disabled:cursor-not-allowed shadow-sm transition-all"
+                    >
+                      {isBooking ? 'Потвърждаване...' : 'Потвърди'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      className="w-full rounded-full px-6 py-4 text-base font-medium bg-slate-300/70 text-slate-700 hover:bg-slate-300/90 transition-all"
+                    >
+                      Откажи
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleCancelBooking}
+                      disabled={isCanceling}
+                      className="w-full rounded-full px-6 py-4 text-base font-medium bg-rose-500/10 text-rose-600 hover:bg-rose-500/20 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                    >
+                      {isCanceling ? 'Анулиране...' : 'Анулиране на избрания период'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCancelEntireMeeting}
+                      disabled={isCanceling}
+                      className="w-full rounded-full px-6 py-4 text-base font-medium text-slate-600 hover:bg-slate-200/60 disabled:opacity-50 disabled:cursor-not-allowed bg-transparent transition-all"
+                    >
+                      {isCanceling ? 'Анулиране...' : 'Анулиране на цялата среща'}
+                    </button>
+                  </>
+                )}
+              </div>
+                </>
+              )}
+            </div>
+          </div>
         </div>
       </div>
     </>

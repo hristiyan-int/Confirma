@@ -1,9 +1,8 @@
 'use client';
 
 import { TimeSlot } from '@/types';
-import { formatTimeDisplay } from '@/lib/utils';
-import { Clock, DoorClosed, Lock, CheckCircle } from 'lucide-react';
 import { useBookingStore } from '@/store/bookingStore';
+import { CheckCircle, Lock } from 'lucide-react';
 
 interface TimeSlotCardProps {
   slot: TimeSlot;
@@ -15,106 +14,92 @@ export function TimeSlotCard({ slot, onClick }: TimeSlotCardProps) {
   const isPreview = previewSlots.includes(slot.hour);
 
   const getStatusStyles = () => {
-    // If this slot is in preview mode, show red styling
-    if (isPreview && (slot.status === 'available' || slot.status === 'свободен')) {
+    const status = slot.status as string;
+
+    if (isPreview && (slot.status === 'available' || status === 'свободен')) {
       return {
-        bg: 'bg-gradient-to-br from-red-500 to-red-700',
-        text: 'text-white',
-        cursor: 'cursor-pointer',
-        shadow: 'shadow-xl shadow-red-500/40',
-        icon: CheckCircle,
+        wrapper: 'cursor-pointer',
+        label: 'text-slate-500/70',
+        statusIcon: 'text-emerald-500',
+        lockIcon: 'text-rose-500/80 bg-rose-500/10',
       };
     }
 
-
-    switch (slot.status) {
-      case 'свободен': // available
-      case 'available':
-        return {
-          bg: 'bg-gradient-to-br from-slate-200 to-slate-300',
-          text: 'text-[#4EB21E]',
-          cursor: 'cursor-pointer',
-          shadow: 'shadow-xl shadow-slate-400/40',
-          icon: CheckCircle,
-        };
-      case 'резервиран': // reserved
-      case 'reserved':
-        return {
-          bg: 'bg-gradient-to-br from-slate-200 to-slate-300',
-          text: 'text-[#FE0024]',
-          cursor: 'cursor-pointer',
-          shadow: 'shadow-xl shadow-slate-400/40',
-          icon: DoorClosed,
-        };
-      case 'блокиран': // blocked
-      case 'blocked':
-        return {
-          bg: 'bg-gradient-to-br from-slate-200 to-slate-300',
-          text: 'text-slate-600',
-          cursor: 'cursor-not-allowed',
-          shadow: 'shadow-lg shadow-slate-300/50',
-          icon: Lock,
-        };
-      default:
-        // Fallback for any unexpected status
-        return {
-          bg: 'bg-gradient-to-br from-slate-200 to-slate-300',
-          text: 'text-slate-600',
-          cursor: 'cursor-not-allowed',
-          shadow: 'shadow-lg shadow-slate-300/50',
-          icon: Lock,
-        };
+    if (status === 'свободен' || slot.status === 'available') {
+      return {
+        wrapper: 'cursor-pointer hover:shadow-[0_8px_30px_rgba(0,0,0,0.08)]',
+        label: 'text-slate-500/70',
+        statusIcon: 'text-emerald-500',
+        lockIcon: '',
+      };
     }
+
+    if (status === 'резервиран' || slot.status === 'reserved') {
+      return {
+        wrapper: 'cursor-pointer hover:shadow-[0_8px_30px_rgba(0,0,0,0.08)]',
+        label: 'text-slate-500/70',
+        statusIcon: '',
+        lockIcon: 'text-rose-500/80 bg-rose-500/10',
+      };
+    }
+
+    // blocked or блокиран
+    return {
+      wrapper: 'cursor-not-allowed opacity-60',
+      label: 'text-slate-400/70',
+      statusIcon: '',
+      lockIcon: 'text-slate-400 bg-slate-400/10',
+    };
   };
 
   const styles = getStatusStyles();
-  const isInteractive = slot.status !== 'blocked' && slot.status !== 'блокиран';
-  const StatusIcon = styles.icon;
+  const status = slot.status as string;
+  const isInteractive = slot.status !== 'blocked' && status !== 'блокиран';
+  const isReserved = slot.status === 'reserved' || status === 'резервиран';
+  const isAvailable = slot.status === 'available' || status === 'свободен';
 
   return (
     <div
       onClick={isInteractive ? onClick : undefined}
       className={`
-        ${styles.bg}
-        ${styles.text}
-        ${styles.cursor}
-        ${styles.shadow}
-        rounded-lg sm:rounded-xl md:rounded-2xl p-2 sm:p-2.5 md:p-3
-        transition-all duration-200 ease-out
-        flex flex-col items-center justify-center
-        w-full h-full
-        animate-scale-in
-        backdrop-blur-sm
-        border border-white/20
-        active:scale-95
-        hover:scale-[1.02]
-        relative
-        overflow-hidden
+        ${styles.wrapper}
+        relative flex h-full w-full flex-col items-center justify-center
+        rounded-[18px] p-4 sm:p-5
+        bg-white/60 backdrop-blur-xl
+        border border-white/40
+        shadow-[0_4px_20px_rgba(0,0,0,0.04)]
+        transition-all duration-300 ease-out
+        active:scale-[0.98]
       `}
       style={{
         animationDelay: `${slot.hour * 15}ms`,
         aspectRatio: '1'
       }}
     >
-      {/* Subtle gradient overlay for depth */}
-      <div className="absolute inset-0 rounded-lg sm:rounded-xl md:rounded-2xl lg:rounded-3xl bg-gradient-to-t from-black/10 to-transparent" />
+      {/* Time */}
+      <div className="text-2xl sm:text-3xl font-semibold text-slate-800 leading-none text-center">
+        {slot.time}
+      </div>
 
-      {/* Content */}
-      <div className="text-center w-full relative z-10 flex flex-col items-center justify-center gap-1 sm:gap-1.5 h-full">
-        {/* Status Icon */}
-        <div className="flex justify-center flex-shrink-0">
-          <StatusIcon className="w-6 h-6 sm:w-7 sm:h-7 md:w-8 md:h-8 drop-shadow-lg" strokeWidth={2.5} />
+      {/* User name for reserved slots */}
+      {isReserved && slot.userName && (
+        <div className="text-xs sm:text-sm text-slate-600/80 font-medium truncate mt-1 text-center">
+          {slot.userName}
         </div>
+      )}
 
-        {/* Time */}
-        <div className="text-base sm:text-lg md:text-xl font-bold drop-shadow-lg flex-shrink-0 leading-tight">
-          {slot.time}
-        </div>
-
-        {/* User name for reserved slots */}
-        {(slot.status === 'reserved' || slot.status === 'резервиран') && slot.userName && (
-          <div className="text-xs sm:text-sm font-semibold opacity-95 truncate px-1 max-w-full flex-shrink-0 leading-tight">
-            {slot.userName}
+      {/* Icon in bottom-right corner */}
+      <div className="absolute bottom-4 right-4">
+        {isAvailable && (
+          <div className="rounded-full bg-emerald-500 p-2 flex items-center justify-center">
+            <svg className="h-5 w-5 sm:h-6 sm:w-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+          </div>
+        )}
+        {(isReserved || !isAvailable) && (
+          <div className={`rounded-full p-2 ${styles.lockIcon}`}>
+            <Lock className="h-5 w-5 sm:h-6 sm:w-6" strokeWidth={2.5} />
           </div>
         )}
       </div>

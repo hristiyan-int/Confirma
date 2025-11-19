@@ -70,7 +70,7 @@ export default function HomePage() {
   };
 
   return (
-    <div className="h-dvh bg-slate-50 flex flex-col overflow-hidden max-h-screen">
+    <div className="h-dvh bg-gradient-to-br from-[#C5DFF8] via-[#D6E9F5] to-[#E8F3F8] flex flex-col overflow-hidden max-h-screen">
       {/* Toast notifications */}
       <Toaster
         position="top-center"
