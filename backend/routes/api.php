@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\BookingController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BlockedSlotController;
 use App\Http\Controllers\Api\WebhookController;
+use App\Http\Controllers\Api\SseController;
 
 // Public routes
 Route::get('/availability/{date}', [BookingController::class, 'getAvailability']);
@@ -13,6 +14,9 @@ Route::post('/availability', [BookingController::class, 'getAvailabilityPost']);
 Route::post('/bookings', [BookingController::class, 'store']);
 Route::get('/bookings/{id}', [BookingController::class, 'show']);
 Route::delete('/bookings/{id}', [BookingController::class, 'cancel']);
+
+// Server-Sent Events (SSE) for real-time updates
+Route::get('/events/stream', [SseController::class, 'stream']);
 
 // Admin routes (protected)
 Route::middleware(['auth:sanctum'])->prefix('admin')->group(function () {

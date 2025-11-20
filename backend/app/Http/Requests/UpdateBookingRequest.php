@@ -26,6 +26,7 @@ class UpdateBookingRequest extends FormRequest
     {
         return [
             'start_time' => 'sometimes|date_format:Y-m-d H:i:s',
+            'end_time' => 'sometimes|date_format:Y-m-d H:i:s',
             'user_name' => 'sometimes|string|max:255',
         ];
     }
@@ -42,11 +43,14 @@ class UpdateBookingRequest extends FormRequest
 
             $startTime = Carbon::parse($this->start_time);
 
-            // Check if within working hours
-            if ($startTime->hour < 9 || $startTime->hour >= 18) {
+            // Check if within working hours (8:30-18:00)
+            if ($startTime->hour < 8 ||
+                ($startTime->hour == 8 && $startTime->minute < 30) ||
+                $startTime->hour > 18 ||
+                ($startTime->hour == 18 && $startTime->minute > 0)) {
                 $validator->errors()->add(
                     'start_time',
-                    'Booking must be within working hours (9 AM - 6 PM)'
+                    'Booking must be within working hours (8:30 AM - 6:00 PM)'
                 );
                 return;
             }

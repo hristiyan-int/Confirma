@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef, useCallback } from 'react';
 import { useBookingStore } from '@/store/bookingStore';
 import { bookingAPI } from '@/lib/api';
 import { formatDateToAPI } from '@/lib/utils';
@@ -9,6 +9,7 @@ import { BookingSidebar } from '@/components/booking/BookingSidebar';
 import { TimeSlot } from '@/types';
 import toast, { Toaster, ToastBar } from 'react-hot-toast';
 import { X } from 'lucide-react';
+import { useSSEMultiple } from '@/hooks/useSSE';
 
 export default function HomePage() {
   const {
@@ -23,10 +24,46 @@ export default function HomePage() {
     isLoading,
   } = useBookingStore();
 
+  // Ref for debouncing SSE-triggered reloads
+  const reloadTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Debounced reload for SSE events - prevents multiple rapid API calls
+  const debouncedReload = useCallback(() => {
+    if (reloadTimeoutRef.current) {
+      clearTimeout(reloadTimeoutRef.current);
+    }
+    reloadTimeoutRef.current = setTimeout(() => {
+      loadAvailability();
+      reloadTimeoutRef.current = null;
+    }, 300); // 300ms debounce
+  }, [currentDate]);
+
+  // Cleanup timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (reloadTimeoutRef.current) {
+        clearTimeout(reloadTimeoutRef.current);
+      }
+    };
+  }, []);
+
   // Load availability when date changes
   useEffect(() => {
     loadAvailability();
   }, [currentDate]);
+
+  // Listen for real-time booking events via SSE
+  useSSEMultiple({
+    'booking.created': (data: any) => {
+      debouncedReload();
+    },
+    'booking.updated': (data: any) => {
+      debouncedReload();
+    },
+    'booking.deleted': (data: any) => {
+      debouncedReload();
+    },
+  }, [currentDate, debouncedReload]);
 
   const loadAvailability = async () => {
     setLoading(true);
@@ -60,9 +97,20 @@ export default function HomePage() {
     }
   };
 
-  const handleSlotClick = (slot: TimeSlot) => {
+  const handleSlotClick = (slot: TimeSlot, event?: React.MouseEvent<HTMLElement>) => {
+    // Get the card's bounding rect for popup positioning
+    let anchorRect = undefined;
+    if (event?.currentTarget) {
+      const rect = event.currentTarget.getBoundingClientRect();
+      anchorRect = {
+        top: rect.top,
+        left: rect.left,
+        width: rect.width,
+        height: rect.height,
+      };
+    }
     // Open sidebar for both available and reserved slots
-    useBookingStore.getState().selectSlot(slot);
+    useBookingStore.getState().selectSlot(slot, anchorRect);
   };
 
   const handleDateChange = (newDate: Date) => {

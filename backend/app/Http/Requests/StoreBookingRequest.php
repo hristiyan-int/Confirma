@@ -44,11 +44,14 @@ class StoreBookingRequest extends FormRequest
             $startTime = Carbon::parse($this->start_time);
             $endTime = Carbon::parse($this->end_time);
 
-            // Check if start time is within working hours (9:00-18:00)
-            if ($startTime->hour < 9 || $startTime->hour > 18 || ($startTime->hour == 18 && $startTime->minute > 0)) {
+            // Check if start time is within working hours (8:30-18:00)
+            if ($startTime->hour < 8 ||
+                ($startTime->hour == 8 && $startTime->minute < 30) ||
+                $startTime->hour > 18 ||
+                ($startTime->hour == 18 && $startTime->minute > 0)) {
                 $validator->errors()->add(
                     'start_time',
-                    'Booking must start within working hours (9:00 AM - 6:00 PM)'
+                    'Booking must start within working hours (8:30 AM - 6:00 PM)'
                 );
                 return;
             }

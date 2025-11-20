@@ -12,6 +12,7 @@ use App\Services\AvailabilityService;
 use App\Events\BookingCreated;
 use App\Events\BookingUpdated;
 use App\Events\BookingDeleted;
+use App\Http\Controllers\Api\SseController;
 use Carbon\Carbon;
 
 class BookingController extends Controller
@@ -125,6 +126,14 @@ class BookingController extends Controller
         // Broadcast the event to all connected clients
         broadcast(new BookingCreated($booking))->toOthers();
 
+        // Also broadcast via SSE
+        SseController::broadcastEvent('booking.created', [
+            'id' => $booking->id,
+            'user_name' => $booking->user_name,
+            'start_time' => $booking->start_time->format('Y-m-d H:i:s'),
+            'end_time' => $booking->end_time ? $booking->end_time->format('Y-m-d H:i:s') : null,
+        ]);
+
         return response()->json([
             'success' => true,
             'booking' => new BookingResource($booking),
@@ -182,6 +191,13 @@ class BookingController extends Controller
         // Broadcast the event to all connected clients
         broadcast(new BookingDeleted($bookingId, $startTime, $userName))->toOthers();
 
+        // Also broadcast via SSE
+        SseController::broadcastEvent('booking.deleted', [
+            'id' => $bookingId,
+            'start_time' => $startTime,
+            'user_name' => $userName,
+        ]);
+
         return response()->json([
             'success' => true,
             'message' => 'Booking cancelled successfully',
@@ -226,6 +242,10 @@ class BookingController extends Controller
             $booking->start_time = Carbon::parse($request->start_time);
         }
 
+        if ($request->has('end_time')) {
+            $booking->end_time = Carbon::parse($request->end_time);
+        }
+
         if ($request->has('user_name')) {
             $booking->user_name = $request->user_name;
         }
@@ -234,6 +254,14 @@ class BookingController extends Controller
 
         // Broadcast the event to all connected clients
         broadcast(new BookingUpdated($booking))->toOthers();
+
+        // Also broadcast via SSE
+        SseController::broadcastEvent('booking.updated', [
+            'id' => $booking->id,
+            'user_name' => $booking->user_name,
+            'start_time' => $booking->start_time->format('Y-m-d H:i:s'),
+            'end_time' => $booking->end_time ? $booking->end_time->format('Y-m-d H:i:s') : null,
+        ]);
 
         return response()->json([
             'success' => true,
@@ -267,6 +295,13 @@ class BookingController extends Controller
 
         // Broadcast the event to all connected clients
         broadcast(new BookingDeleted($bookingId, $startTime, $userName))->toOthers();
+
+        // Also broadcast via SSE
+        SseController::broadcastEvent('booking.deleted', [
+            'id' => $bookingId,
+            'start_time' => $startTime,
+            'user_name' => $userName,
+        ]);
 
         return response()->json([
             'success' => true,

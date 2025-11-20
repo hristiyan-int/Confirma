@@ -57,7 +57,6 @@
 html {
   scroll-behavior: smooth;
   font-family: var(--font-inter);
-  height: 100%;
 }
 
 body {
@@ -67,10 +66,6 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   line-height: 1.6;
-  height: 100vh;
-  height: 100dvh;
-  overflow: hidden;
-  position: fixed;
   width: 100%;
 }
 
@@ -80,77 +75,6 @@ body {
   height: 100dvh; /* Dynamic viewport height - accounts for mobile browser UI */
 }
 
-/* Optimize for tablet viewport - ensure proper rendering */
-@media (min-width: 768px) and (max-width: 1024px) {
-  /* iPad and tablet optimizations */
-  html, body {
-    overflow: hidden !important;
-    position: fixed !important;
-    width: 100% !important;
-    height: 100vh !important;
-    height: 100dvh !important;
-  }
-
-  /* Ensure root div takes full height */
-  #__next, body > div {
-    height: 100% !important;
-    overflow: hidden !important;
-  }
-}
-
-/* Tablet portrait mode - ensure no overflow */
-@media (min-width: 768px) and (max-width: 1400px) and (orientation: portrait) {
-  html, body {
-    overflow-y: auto !important;
-    overflow-x: hidden !important;
-    height: 100vh !important;
-    height: 100dvh !important;
-  }
-
-  main,
-  main.container {
-    overflow-y: auto !important;
-    overflow-x: hidden !important;
-  }
-
-  /* Allow vertical scrolling in portrait if needed */
-  .grid-cols-5 {
-    overflow: visible;
-  }
-}
-
-/* Additional tablet optimizations */
-@media (min-width: 1024px) and (max-width: 1400px) and (orientation: landscape) {
-  html, body {
-    overflow: hidden !important;
-    height: 100vh !important;
-    height: 100dvh !important;
-  }
-
-  /* Ensure root div takes full height */
-  #__next, body > div {
-    height: 100% !important;
-    overflow: hidden !important;
-  }
-}
-
-/* Universal tablet landscape - prevent ANY scrolling */
-@media (min-width: 768px) and (max-width: 1400px) and (orientation: landscape) {
-  * {
-    -webkit-overflow-scrolling: touch;
-  }
-
-  /* Prevent pull-to-refresh and overscroll on tablets */
-  body {
-    overscroll-behavior: none;
-    touch-action: pan-x pan-y;
-  }
-
-  /* Ensure grid never overflows */
-  .grid-cols-5 {
-    contain: layout size;
-  }
-}
 
 /* Removed landscape overrides - now using Tailwind responsive classes */
 

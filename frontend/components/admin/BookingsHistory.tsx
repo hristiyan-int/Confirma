@@ -36,17 +36,14 @@ export default function BookingsHistory({ token }: Props) {
 
     // Listen for real-time booking events
     const handleBookingCreated = (data: any) => {
-      console.log('📥 Admin History: Booking created event received:', data);
       fetchHistory();
     };
 
     const handleBookingUpdated = (data: any) => {
-      console.log('📥 Admin History: Booking updated event received:', data);
       fetchHistory();
     };
 
     const handleBookingDeleted = (data: any) => {
-      console.log('📥 Admin History: Booking deleted event received:', data);
       fetchHistory();
     };
   }, []);
