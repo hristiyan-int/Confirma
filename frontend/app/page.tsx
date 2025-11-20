@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useRef, useCallback } from 'react';
+import { useEffect, useRef, useCallback } from 'react';
 import { useBookingStore } from '@/store/bookingStore';
 import { bookingAPI } from '@/lib/api';
 import { formatDateToAPI } from '@/lib/utils';

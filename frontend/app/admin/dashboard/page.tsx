@@ -49,7 +49,7 @@ export default function AdminDashboard() {
   const [searchQuery, setSearchQuery] = useState('');
   const [dateFilter, setDateFilter] = useState({ startDate: '', endDate: '' });
   const [sortBy, setSortBy] = useState<SortOption>('date_desc');
-  const [showPastBookings, setShowPastBookings] = useState(false);
+  const [showAllBookings, setShowAllBookings] = useState(false);
 
   // Bulk selection
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
@@ -60,6 +60,50 @@ export default function AdminDashboard() {
   // Refs for SSE debouncing and fetch guarding
   const fetchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const isFetchingRef = useRef<boolean>(false);
+
+  // Session timeout - auto logout after 15 minutes of inactivity
+  const SESSION_TIMEOUT = 15 * 60 * 1000; // 15 minutes in milliseconds
+  const sessionTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  const resetSessionTimeout = useCallback(() => {
+    if (sessionTimeoutRef.current) {
+      clearTimeout(sessionTimeoutRef.current);
+    }
+    sessionTimeoutRef.current = setTimeout(() => {
+      logout();
+      toast.error('Сесията изтече поради неактивност');
+      router.push('/admin');
+    }, SESSION_TIMEOUT);
+  }, [logout, router]);
+
+  // Set up activity listeners for session management
+  useEffect(() => {
+    if (!isAuthenticated) return;
+
+    const activityEvents = ['mousedown', 'mousemove', 'keydown', 'scroll', 'touchstart', 'click'];
+
+    const handleActivity = () => {
+      resetSessionTimeout();
+    };
+
+    // Add event listeners
+    activityEvents.forEach(event => {
+      document.addEventListener(event, handleActivity, { passive: true });
+    });
+
+    // Start initial timeout
+    resetSessionTimeout();
+
+    // Cleanup
+    return () => {
+      activityEvents.forEach(event => {
+        document.removeEventListener(event, handleActivity);
+      });
+      if (sessionTimeoutRef.current) {
+        clearTimeout(sessionTimeoutRef.current);
+      }
+    };
+  }, [isAuthenticated, resetSessionTimeout]);
 
   const fetchBookings = useCallback(async () => {
     // Get current token from store to avoid dependency on token
@@ -156,11 +200,10 @@ export default function AdminDashboard() {
         { headers: { Authorization: `Bearer ${token}` } }
       );
       logout();
-      toast.success('Успешно излязохте от профила');
-      router.push('/admin');
+      router.push('/admin?loggedOut=true');
     } catch (error) {
       logout();
-      router.push('/admin');
+      router.push('/admin?loggedOut=true');
     }
   };
 
@@ -306,13 +349,11 @@ export default function AdminDashboard() {
   const filteredBookings = useMemo(() => {
     let filtered = [...bookings];
 
-    // Filter out past bookings unless showPastBookings is enabled
-    if (!showPastBookings) {
-      const todayStart = startOfDay(new Date());
-      filtered = filtered.filter((booking) => {
-        const bookingDate = parseISO(booking.start_time);
-        return isAfter(bookingDate, todayStart) || bookingDate.getTime() >= todayStart.getTime();
-      });
+    // Filter for today only by default, show all when toggled
+    // Bypass this rule if date filters are applied
+    const hasDateFilter = dateFilter.startDate || dateFilter.endDate;
+    if (!showAllBookings && !hasDateFilter) {
+      filtered = filtered.filter((booking) => isToday(parseISO(booking.start_time)));
     }
 
     if (searchQuery) {
@@ -356,7 +397,7 @@ export default function AdminDashboard() {
     });
 
     return filtered;
-  }, [bookings, searchQuery, dateFilter, sortBy, showPastBookings]);
+  }, [bookings, searchQuery, dateFilter, sortBy, showAllBookings]);
 
   const todayCount = useMemo(() => {
     return bookings.filter(b => isToday(parseISO(b.start_time))).length;
@@ -772,13 +813,19 @@ export default function AdminDashboard() {
                 type="date"
                 className="custom-date-input"
                 value={dateFilter.startDate}
-                onChange={(e) => setDateFilter({ ...dateFilter, startDate: e.target.value })}
+                onChange={(e) => {
+                  setDateFilter({ ...dateFilter, startDate: e.target.value });
+                  if (e.target.value) setShowAllBookings(false);
+                }}
               />
               <input
                 type="date"
                 className="custom-date-input"
                 value={dateFilter.endDate}
-                onChange={(e) => setDateFilter({ ...dateFilter, endDate: e.target.value })}
+                onChange={(e) => {
+                  setDateFilter({ ...dateFilter, endDate: e.target.value });
+                  if (e.target.value) setShowAllBookings(false);
+                }}
               />
 
               {/* Sort */}
@@ -863,27 +910,33 @@ export default function AdminDashboard() {
                 </button>
               )}
 
-              {/* Show Past Bookings Toggle */}
+              {/* Show All Bookings Toggle */}
               <button
-                onClick={() => setShowPastBookings(!showPastBookings)}
+                onClick={() => {
+                  setShowAllBookings(!showAllBookings);
+                  // Clear date filters when toggling
+                  if (!showAllBookings) {
+                    setDateFilter({ startDate: '', endDate: '' });
+                  }
+                }}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: '0.5rem',
                   padding: '0.625rem 1rem',
-                  backgroundColor: showPastBookings ? 'rgba(91, 159, 237, 0.2)' : 'rgba(255, 255, 255, 0.6)',
-                  color: showPastBookings ? '#3b82f6' : '#64748b',
+                  backgroundColor: showAllBookings ? 'rgba(91, 159, 237, 0.2)' : 'rgba(255, 255, 255, 0.6)',
+                  color: showAllBookings ? '#3b82f6' : '#64748b',
                   fontSize: '0.75rem',
                   fontWeight: 500,
                   borderRadius: '0.75rem',
-                  border: showPastBookings ? '1px solid rgba(91, 159, 237, 0.4)' : '1px solid rgba(255, 255, 255, 0.6)',
+                  border: showAllBookings ? '1px solid rgba(91, 159, 237, 0.4)' : '1px solid rgba(255, 255, 255, 0.6)',
                   cursor: 'pointer',
                   whiteSpace: 'nowrap',
                   transition: 'all 200ms',
                 }}
               >
-                Предишни
+                Всички
               </button>
 
               {/* New Booking Button (icon only) */}
@@ -967,7 +1020,7 @@ export default function AdminDashboard() {
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead>
                   <tr style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.6)' }}>
-                    <th style={{ textAlign: 'center', padding: '0.75rem 0.5rem', width: '40px' }}>
+                    <th style={{ textAlign: 'center', padding: '1rem 0.75rem', width: '50px' }}>
                       <input
                         type="checkbox"
                         className="custom-checkbox"
@@ -975,12 +1028,11 @@ export default function AdminDashboard() {
                         onChange={toggleSelectAll}
                       />
                     </th>
-                    <th style={{ textAlign: 'left', padding: '0.75rem 1rem', fontSize: '0.65rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>#</th>
-                    <th style={{ textAlign: 'left', padding: '0.75rem 1rem', fontSize: '0.65rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Клиент</th>
-                    <th className="hide-mobile" style={{ textAlign: 'left', padding: '0.75rem 1rem', fontSize: '0.65rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Дата</th>
-                    <th style={{ textAlign: 'left', padding: '0.75rem 1rem', fontSize: '0.65rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Час</th>
-                    <th className="hide-tablet" style={{ textAlign: 'left', padding: '0.75rem 1rem', fontSize: '0.65rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Създадена</th>
-                    <th style={{ textAlign: 'right', padding: '0.75rem 1rem', fontSize: '0.65rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Действия</th>
+                    <th style={{ textAlign: 'left', padding: '1rem 1.25rem', fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Клиент</th>
+                    <th className="hide-mobile" style={{ textAlign: 'left', padding: '1rem 1.25rem', fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Дата</th>
+                    <th style={{ textAlign: 'left', padding: '1rem 1.25rem', fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Час</th>
+                    <th className="hide-tablet" style={{ textAlign: 'left', padding: '1rem 1.25rem', fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Създадена</th>
+                    <th style={{ textAlign: 'right', padding: '1rem 1.25rem', fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Действия</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1000,7 +1052,7 @@ export default function AdminDashboard() {
                         e.currentTarget.style.backgroundColor = selectedIds.has(booking.id) ? 'rgba(91, 159, 237, 0.1)' : 'transparent';
                       }}
                     >
-                      <td style={{ textAlign: 'center', padding: '0.75rem 0.5rem' }}>
+                      <td style={{ textAlign: 'center', padding: '1rem 0.75rem' }}>
                         <input
                           type="checkbox"
                           className="custom-checkbox"
@@ -1008,30 +1060,27 @@ export default function AdminDashboard() {
                           onChange={() => toggleSelect(booking.id)}
                         />
                       </td>
-                      <td style={{ padding: '0.75rem 1rem', fontSize: '0.8rem', color: '#475569' }}>
-                        {booking.id}
+                      <td style={{ padding: '1rem 1.25rem' }}>
+                        <span style={{ fontSize: '0.9rem', fontWeight: 500, color: '#0f172a' }}>{booking.user_name}</span>
                       </td>
-                      <td style={{ padding: '0.75rem 1rem' }}>
-                        <span style={{ fontSize: '0.8rem', fontWeight: 500, color: '#0f172a' }}>{booking.user_name}</span>
-                      </td>
-                      <td className="hide-mobile" style={{ padding: '0.75rem 1rem', fontSize: '0.8rem', color: '#475569' }}>
+                      <td className="hide-mobile" style={{ padding: '1rem 1.25rem', fontSize: '0.9rem', color: '#475569' }}>
                         {formatDateTime(booking.start_time)}
                       </td>
-                      <td style={{ padding: '0.75rem 1rem' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', fontSize: '0.8rem', color: '#475569' }}>
-                          <Clock style={{ width: '0.875rem', height: '0.875rem' }} />
+                      <td style={{ padding: '1rem 1.25rem' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.9rem', color: '#475569' }}>
+                          <Clock style={{ width: '1rem', height: '1rem' }} />
                           {formatTimeRange(booking)}
                         </div>
                       </td>
-                      <td className="hide-tablet" style={{ padding: '0.75rem 1rem', fontSize: '0.75rem', color: '#64748b' }}>
+                      <td className="hide-tablet" style={{ padding: '1rem 1.25rem', fontSize: '0.85rem', color: '#64748b' }}>
                         {formatDateTimeWithTime(booking.created_at)}
                       </td>
-                      <td style={{ padding: '0.75rem 1rem' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.25rem' }}>
+                      <td style={{ padding: '1rem 1.25rem' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.5rem' }}>
                           <button
                             onClick={() => handleEdit(booking)}
                             style={{
-                              padding: '0.5rem',
+                              padding: '0.625rem',
                               color: '#94a3b8',
                               backgroundColor: 'transparent',
                               border: 'none',
@@ -1049,12 +1098,12 @@ export default function AdminDashboard() {
                             }}
                             title="Редактирай"
                           >
-                            <Edit2 style={{ width: '1rem', height: '1rem' }} />
+                            <Edit2 style={{ width: '1.25rem', height: '1.25rem' }} />
                           </button>
                           <button
                             onClick={() => handleDelete(booking.id)}
                             style={{
-                              padding: '0.5rem',
+                              padding: '0.625rem',
                               color: '#f87171',
                               backgroundColor: 'transparent',
                               border: 'none',
@@ -1072,7 +1121,7 @@ export default function AdminDashboard() {
                             }}
                             title="Изтрий"
                           >
-                            <Trash2 style={{ width: '1rem', height: '1rem' }} />
+                            <Trash2 style={{ width: '1.25rem', height: '1.25rem' }} />
                           </button>
                         </div>
                       </td>

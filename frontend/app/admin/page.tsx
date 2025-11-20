@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useAdminStore } from '@/store/adminStore';
 import axios from 'axios';
 import { toast } from 'react-hot-toast';
@@ -11,10 +11,12 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
 
 export default function AdminLogin() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { isAuthenticated, setAuth } = useAdminStore();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -22,9 +24,19 @@ export default function AdminLogin() {
     }
   }, [isAuthenticated, router]);
 
+  // Show logout success toast if redirected from logout
+  useEffect(() => {
+    if (searchParams.get('loggedOut') === 'true') {
+      toast.success('Успешно излязохте от профила');
+      // Clean up the URL
+      router.replace('/admin');
+    }
+  }, [searchParams, router]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
+    setError('');
 
     try {
       const response = await axios.post(`${API_URL}/admin/login`, {
@@ -38,9 +50,25 @@ export default function AdminLogin() {
         router.push('/admin/dashboard');
       }
     } catch (error: any) {
-      toast.error(
-        error.response?.data?.message || 'Неуспешен вход. Моля, проверете данните си.'
-      );
+      // Translate common error messages to Bulgarian
+      const apiMessage = error.response?.data?.message?.toLowerCase() || '';
+      let errorMessage = 'Неуспешен вход. Моля, проверете данните си.';
+
+      if (apiMessage.includes('invalid credentials') || apiMessage.includes('invalid username or password')) {
+        errorMessage = 'Невалидно потребителско име или парола';
+      } else if (apiMessage.includes('user not found') || apiMessage.includes('username not found')) {
+        errorMessage = 'Потребителят не е намерен';
+      } else if (apiMessage.includes('incorrect password') || apiMessage.includes('wrong password')) {
+        errorMessage = 'Грешна парола';
+      } else if (apiMessage.includes('account locked') || apiMessage.includes('too many attempts')) {
+        errorMessage = 'Акаунтът е заключен. Опитайте по-късно';
+      } else if (apiMessage.includes('network') || apiMessage.includes('connection')) {
+        errorMessage = 'Грешка в мрежата. Проверете връзката си';
+      } else if (error.code === 'ERR_NETWORK') {
+        errorMessage = 'Няма връзка със сървъра';
+      }
+
+      setError(errorMessage);
     } finally {
       setIsLoading(false);
     }
@@ -189,11 +217,13 @@ export default function AdminLogin() {
             </button>
           </form>
 
-          {/* Default credentials hint */}
-          <div className="text-center" style={{ marginTop: '1.5rem' }}>
-            <p className="text-gray-400" style={{ fontSize: '0.75rem' }}>
-              По подразбиране: <span className="font-mono">admin / admin123</span>
-            </p>
+          {/* Error message */}
+          <div className="text-center" style={{ marginTop: '1.5rem', minHeight: '1.5rem' }}>
+            {error && (
+              <p className="text-red-500" style={{ fontSize: '0.875rem', fontWeight: 500 }}>
+                {error}
+              </p>
+            )}
           </div>
         </div>
       </div>

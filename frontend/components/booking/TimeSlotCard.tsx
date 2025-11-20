@@ -58,9 +58,21 @@ export function TimeSlotCard({ slot, onClick }: TimeSlotCardProps) {
   const isReserved = slot.status === 'reserved' || status === 'резервиран';
   const isAvailable = slot.status === 'available' || status === 'свободен';
 
+  const handleClick = (e: React.MouseEvent) => {
+    if (isInteractive) {
+      e.preventDefault();
+      e.stopPropagation();
+      onClick();
+    }
+  };
+
   return (
     <div
-      onClick={isInteractive ? onClick : undefined}
+      onClick={handleClick}
+      onTouchEnd={isInteractive ? (e) => {
+        e.preventDefault();
+        onClick();
+      } : undefined}
       className={`
         ${styles.wrapper}
         relative flex h-full w-full flex-col items-center justify-center
@@ -70,10 +82,14 @@ export function TimeSlotCard({ slot, onClick }: TimeSlotCardProps) {
         shadow-[0_4px_20px_rgba(0,0,0,0.04)]
         transition-all duration-300 ease-out
         active:scale-[0.98]
+        animate-scale-in
+        select-none
       `}
       style={{
         animationDelay: `${slot.hour * 15}ms`,
-        aspectRatio: '1'
+        aspectRatio: '1',
+        touchAction: 'manipulation',
+        WebkitTapHighlightColor: 'transparent'
       }}
     >
       {/* Time */}

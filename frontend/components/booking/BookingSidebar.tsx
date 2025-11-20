@@ -4,8 +4,6 @@ import { useState, useEffect, Fragment, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { TimeSlot } from '@/types';
 import { formatDateToAPI } from '@/lib/utils';
-import { format } from 'date-fns';
-import { bg } from 'date-fns/locale';
 import { bookingAPI } from '@/lib/api';
 import { useBookingStore } from '@/store/bookingStore';
 import toast from 'react-hot-toast';
@@ -427,7 +425,7 @@ export function BookingSidebar({ isOpen, slot = null, currentDate, onClose, mode
 
       {/* Popup panel */}
       <div
-        className="fixed z-50 flex items-center justify-center"
+        className={`fixed z-50 flex items-center justify-center ${!shouldAnimate ? 'pointer-events-none' : ''}`}
         style={{
           top: anchorRect ? `${anchorRect.top + anchorRect.height / 2}px` : '50%',
           left: anchorRect ? `${anchorRect.left + anchorRect.width / 2}px` : '50%',
@@ -488,11 +486,14 @@ export function BookingSidebar({ isOpen, slot = null, currentDate, onClose, mode
                     <label className="text-xs sm:text-xs md:text-sm xl:text-base 2xl:text-lg text-slate-500 mb-1.5 sm:mb-2 md:mb-2 xl:mb-3 2xl:mb-4 !mt-2 block">Крайно време</label>
                     <Listbox value={duration} onChange={setDuration} disabled={isBooking}>
                       {({ open }) => {
-                        if (open && buttonRef.current) {
-                          const rect = buttonRef.current.getBoundingClientRect();
-                          if (!buttonRect || rect.top !== buttonRect.top || rect.left !== buttonRect.left) {
-                            setButtonRect(rect);
-                          }
+                        // Update button rect when dropdown opens - use requestAnimationFrame to avoid setState during render
+                        if (open && buttonRef.current && typeof window !== 'undefined') {
+                          requestAnimationFrame(() => {
+                            if (buttonRef.current) {
+                              const rect = buttonRef.current.getBoundingClientRect();
+                              setButtonRect(rect);
+                            }
+                          });
                         }
 
                         return (
