@@ -1,5 +1,6 @@
 import axios, { AxiosInstance } from 'axios';
-import { Booking, BookingFormData, LoginData, BlockedSlot } from '@/types';
+import { Booking, BookingFormData, LoginData, BlockedSlot, InvitationResult } from '@/types';
+import { User, UserFormData, AuditLog, ApiKey, ApiKeyCreated } from '@/types/admin';
 
 // Create axios instance with base configuration
 const api: AxiosInstance = axios.create({
@@ -54,7 +55,7 @@ export const bookingAPI = {
     api.get<{ success: boolean; date: string; slots: any[] }>(`/availability/${date}`),
 
   createBooking: (data: BookingFormData) =>
-    api.post<{ success: boolean; booking: Booking; bookings?: Booking[]; message?: string }>('/bookings', data),
+    api.post<{ success: boolean; booking: Booking; bookings?: Booking[]; message?: string; invitations?: InvitationResult }>('/bookings', data),
 
   getBooking: (id: number) =>
     api.get<{ success: boolean; data: Booking }>(`/bookings/${id}`),
@@ -92,6 +93,33 @@ export const adminAPI = {
 
   deleteBlockedSlot: (id: number) =>
     api.delete(`/admin/blocked-slots/${id}`),
+
+  // Users management
+  getAllUsers: () =>
+    api.get<{ success: boolean; data: User[] }>('/admin/users'),
+
+  createUser: (data: UserFormData) =>
+    api.post<{ success: boolean; message: string; data: User }>('/admin/users', data),
+
+  updateUser: (id: number, data: Partial<UserFormData>) =>
+    api.put<{ success: boolean; message: string; data: User }>(`/admin/users/${id}`, data),
+
+  deleteUser: (id: number) =>
+    api.delete<{ success: boolean; message: string }>(`/admin/users/${id}`),
+
+  // Audit logs
+  getAuditLogs: (params?: { action?: string; entity_type?: string; start_date?: string; end_date?: string }) =>
+    api.get<{ success: boolean; data: AuditLog[] }>('/admin/audit-logs', { params }),
+
+  // API Keys management
+  getApiKeys: () =>
+    api.get<{ success: boolean; data: ApiKey[] }>('/admin/api-keys'),
+
+  createApiKey: (name?: string) =>
+    api.post<{ success: boolean; data: ApiKeyCreated; message: string }>('/admin/api-keys', { name }),
+
+  revokeApiKey: (id: number) =>
+    api.delete<{ success: boolean; message: string }>(`/admin/api-keys/${id}`),
 };
 
 export default api;

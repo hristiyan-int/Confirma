@@ -35,4 +35,9 @@ return [
         ],
     ],
 
+    'n8n' => [
+        'webhook_token' => env('N8N_WEBHOOK_TOKEN'),
+        'webhook_url' => env('N8N_WEBHOOK_URL'),
+    ],
+
 ];

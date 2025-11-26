@@ -6,6 +6,7 @@ export interface TimeSlot {
   status: SlotStatus;
   bookingId?: number;
   userName?: string;
+  inviteeEmails?: string[];
   datetime?: string; // Full datetime for booking
 }
 
@@ -35,6 +36,12 @@ export interface BookingFormData {
   start_time: string;
   end_time: string;
   user_name: string;
+  invitee_emails?: string[];
+}
+
+export interface InvitationResult {
+  sent: number;
+  failed: number;
 }
 
 export interface LoginData {

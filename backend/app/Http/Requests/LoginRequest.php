@@ -33,10 +33,10 @@ class LoginRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'username.required' => 'Username is required',
-            'username.max' => 'Username cannot exceed 255 characters',
-            'password.required' => 'Password is required',
-            'password.min' => 'Password must be at least 6 characters',
+            'username.required' => 'Потребителското име е задължително',
+            'username.max' => 'Потребителското име не може да надвишава 255 символа',
+            'password.required' => 'Паролата е задължителна',
+            'password.min' => 'Паролата трябва да бъде поне 6 символа',
         ];
     }
 }

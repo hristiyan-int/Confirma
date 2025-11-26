@@ -18,6 +18,7 @@ export class SseClient {
   private options: SseClientOptions;
   private reconnectTimer: NodeJS.Timeout | null = null;
   private shouldReconnect: boolean = true;
+  private lastEventId: string = '';
 
   constructor(options: SseClientOptions) {
     this.options = {
@@ -35,7 +36,12 @@ export class SseClient {
     }
 
     try {
-      this.eventSource = new EventSource(this.options.url, {
+      // Include lastEventId as query parameter to resume from where we left off
+      const url = this.lastEventId
+        ? `${this.options.url}?lastEventId=${this.lastEventId}`
+        : this.options.url;
+
+      this.eventSource = new EventSource(url, {
         withCredentials: false,
       });
 
@@ -113,7 +119,13 @@ export class SseClient {
     if (!this.eventSource) return;
 
     this.eventSource.addEventListener(eventType, (event) => {
-      const data = JSON.parse((event as MessageEvent).data);
+      const messageEvent = event as MessageEvent;
+      const data = JSON.parse(messageEvent.data);
+
+      // Track the last event ID for reconnection
+      if (messageEvent.lastEventId) {
+        this.lastEventId = messageEvent.lastEventId;
+      }
 
       // Notify all callbacks for this event type
       const callbacks = this.listeners.get(eventType);

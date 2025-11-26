@@ -16,11 +16,19 @@ class BroadcastBookingEventToSse
      */
     public function handleBookingCreated(BookingCreated $event)
     {
+        $booking = $event->booking;
         SseController::broadcastEvent('booking.created', [
-            'id' => $event->booking->id,
-            'start_time' => $event->booking->start_time,
-            'user_name' => $event->booking->user_name,
-            'created_at' => $event->booking->created_at->toIso8601String(),
+            'id' => $booking->id,
+            'start_time' => $booking->start_time instanceof \Carbon\Carbon
+                ? $booking->start_time->format('Y-m-d H:i:s')
+                : $booking->start_time,
+            'end_time' => $booking->end_time
+                ? ($booking->end_time instanceof \Carbon\Carbon
+                    ? $booking->end_time->format('Y-m-d H:i:s')
+                    : $booking->end_time)
+                : null,
+            'user_name' => $booking->user_name,
+            'created_at' => $booking->created_at->format('Y-m-d H:i:s'),
         ]);
     }
 
@@ -29,11 +37,19 @@ class BroadcastBookingEventToSse
      */
     public function handleBookingUpdated(BookingUpdated $event)
     {
+        $booking = $event->booking;
         SseController::broadcastEvent('booking.updated', [
-            'id' => $event->booking->id,
-            'start_time' => $event->booking->start_time,
-            'user_name' => $event->booking->user_name,
-            'updated_at' => $event->booking->updated_at->toIso8601String(),
+            'id' => $booking->id,
+            'start_time' => $booking->start_time instanceof \Carbon\Carbon
+                ? $booking->start_time->format('Y-m-d H:i:s')
+                : $booking->start_time,
+            'end_time' => $booking->end_time
+                ? ($booking->end_time instanceof \Carbon\Carbon
+                    ? $booking->end_time->format('Y-m-d H:i:s')
+                    : $booking->end_time)
+                : null,
+            'user_name' => $booking->user_name,
+            'updated_at' => $booking->updated_at->format('Y-m-d H:i:s'),
         ]);
     }
 

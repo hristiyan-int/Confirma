@@ -17,8 +17,13 @@ class SseController extends Controller
      */
     public function stream(Request $request)
     {
+        // Get Last-Event-ID from header (sent automatically by browser on reconnection)
+        // or from query parameter (sent by client on manual reconnection)
+        $lastEventIdFromHeader = $request->header('Last-Event-ID')
+            ?? $request->query('lastEventId', 0);
+
         // Set headers for SSE
-        return response()->stream(function () {
+        return response()->stream(function () use ($lastEventIdFromHeader) {
             // Send headers
             header('Content-Type: text/event-stream');
             header('Cache-Control: no-cache');
@@ -31,11 +36,12 @@ class SseController extends Controller
             ob_flush();
             flush();
 
-            $lastEventId = 0;
+            // Use Last-Event-ID from header to resume from where client left off
+            $lastEventId = (int) $lastEventIdFromHeader;
             $startTime = time();
-            $maxDuration = 30; // Close connection after 30 seconds to free up PHP worker
+            $maxDuration = 15; // Close connection after 15 seconds to free up PHP worker faster
             $iterations = 0;
-            $maxIterations = 60; // Safety limit: 60 iterations * 0.5s = 30 seconds
+            $maxIterations = 30; // Safety limit: 30 iterations * 0.5s = 15 seconds
 
             // Keep connection alive and check for new events
             while ($iterations < $maxIterations && (time() - $startTime) < $maxDuration) {
@@ -94,22 +100,38 @@ class SseController extends Controller
      */
     public static function broadcastEvent(string $type, array $data)
     {
-        $events = Cache::get('sse_events', []);
+        // Use atomic lock to prevent race conditions with file cache
+        $lock = Cache::lock('sse_events_lock', 2);
 
-        $eventId = count($events) > 0 ? end($events)['id'] + 1 : 1;
+        try {
+            // Wait up to 1 second to acquire lock, skip if can't get it
+            if ($lock->block(1)) {
+                $events = Cache::get('sse_events', []);
 
-        $events[] = [
-            'id' => $eventId,
-            'type' => $type,
-            'data' => $data,
-            'timestamp' => now()->toIso8601String(),
-        ];
+                $eventId = count($events) > 0 ? end($events)['id'] + 1 : 1;
 
-        // Keep only last 100 events
-        if (count($events) > 100) {
-            $events = array_slice($events, -100);
+                $events[] = [
+                    'id' => $eventId,
+                    'type' => $type,
+                    'data' => $data,
+                    'timestamp' => now()->toIso8601String(),
+                ];
+
+                // Keep only last 100 events
+                if (count($events) > 100) {
+                    $events = array_slice($events, -100);
+                }
+
+                Cache::put('sse_events', $events, 3600); // 1 hour TTL
+            }
+        } catch (\Exception $e) {
+            // Log but don't fail the main request if SSE broadcast fails
+            \Illuminate\Support\Facades\Log::warning('SSE broadcast failed', [
+                'type' => $type,
+                'error' => $e->getMessage(),
+            ]);
+        } finally {
+            $lock?->release();
         }
-
-        Cache::put('sse_events', $events, 3600); // 1 hour TTL
     }
 }

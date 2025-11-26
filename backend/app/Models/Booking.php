@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Booking extends Model
 {
+    use HasFactory;
     /**
      * The attributes that are mass assignable.
      *
@@ -14,6 +16,7 @@ class Booking extends Model
     protected $fillable = [
         'start_time',
         'user_name',
+        'invitee_emails',
         'duration',
         'end_time',
     ];
@@ -29,6 +32,7 @@ class Booking extends Model
             'start_time' => 'datetime',
             'end_time' => 'datetime',
             'duration' => 'integer',
+            'invitee_emails' => 'array',
         ];
     }
 }

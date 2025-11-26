@@ -3,8 +3,6 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
-use App\Models\Booking;
-use App\Models\BlockedSlot;
 use Carbon\Carbon;
 
 class StoreBookingRequest extends FormRequest
@@ -27,7 +25,15 @@ class StoreBookingRequest extends FormRequest
         return [
             'start_time' => 'required|date_format:Y-m-d H:i:s',
             'end_time' => 'required|date_format:Y-m-d H:i:s|after:start_time',
-            'user_name' => 'required|string|max:255',
+            'user_name' => [
+                'required',
+                'string',
+                'min:2',
+                'max:255',
+                'regex:/^[\p{L}\s\-]+$/u'  // Letters, spaces, hyphens only (Unicode support)
+            ],
+            'invitee_emails' => 'nullable|array|max:10',
+            'invitee_emails.*' => 'email:rfc,dns',
         ];
     }
 
@@ -41,8 +47,44 @@ class StoreBookingRequest extends FormRequest
                 return;
             }
 
-            $startTime = Carbon::parse($this->start_time);
-            $endTime = Carbon::parse($this->end_time);
+            try {
+                $startTime = Carbon::parse($this->start_time);
+                $endTime = Carbon::parse($this->end_time);
+            } catch (\Exception $e) {
+                $validator->errors()->add(
+                    'start_time',
+                    'Невалиден формат на датата'
+                );
+                return;
+            }
+            $now = Carbon::now();
+
+            // Check if booking date is in the past
+            if ($startTime->copy()->startOfDay()->lt(Carbon::today())) {
+                $validator->errors()->add(
+                    'start_time',
+                    'Датата на резервацията не може да бъде в миналото'
+                );
+                return;
+            }
+
+            // Check if booking time is in the past (for today)
+            if ($startTime->lt($now)) {
+                $validator->errors()->add(
+                    'start_time',
+                    'Не може да резервирате минали часове'
+                );
+                return;
+            }
+
+            // Check if booking is on a weekend
+            if ($startTime->isWeekend()) {
+                $validator->errors()->add(
+                    'start_time',
+                    'Резервациите не са налични през уикендите'
+                );
+                return;
+            }
 
             // Check if start time is within working hours (8:30-18:00)
             if ($startTime->hour < 8 ||
@@ -51,7 +93,7 @@ class StoreBookingRequest extends FormRequest
                 ($startTime->hour == 18 && $startTime->minute > 0)) {
                 $validator->errors()->add(
                     'start_time',
-                    'Booking must start within working hours (8:30 AM - 6:00 PM)'
+                    'Резервацията трябва да започне в работно време (8:30 - 18:00)'
                 );
                 return;
             }
@@ -61,7 +103,7 @@ class StoreBookingRequest extends FormRequest
             if ($endTime > $maxEndTime) {
                 $validator->errors()->add(
                     'end_time',
-                    'Booking must end within working hours (6:00 PM)'
+                    'Резервацията трябва да завърши в работно време (до 18:00)'
                 );
                 return;
             }
@@ -70,42 +112,13 @@ class StoreBookingRequest extends FormRequest
             if ($startTime->minute !== 0 && $startTime->minute !== 30) {
                 $validator->errors()->add(
                     'start_time',
-                    'Bookings must start on 30-minute intervals'
+                    'Резервациите трябва да започват на 30-минутни интервали'
                 );
                 return;
             }
 
-            // Check all 30-minute slots within the duration
-            $currentTime = $startTime->copy();
-            while ($currentTime < $endTime) {
-                // Check if slot is already booked
-                $existingBooking = Booking::where('start_time', $currentTime)->first();
-                if ($existingBooking) {
-                    $validator->errors()->add(
-                        'start_time',
-                        'This time slot is already booked'
-                    );
-                    return;
-                }
-
-                // Check if slot is blocked
-                $timeOnly = $currentTime->format('H:i');
-                $isBlocked = BlockedSlot::whereDate('date', $currentTime)
-                    ->where('start_time', '<=', $timeOnly)
-                    ->where('end_time', '>', $timeOnly)
-                    ->exists();
-
-                if ($isBlocked) {
-                    $validator->errors()->add(
-                        'start_time',
-                        'One or more time slots in this duration are blocked'
-                    );
-                    return;
-                }
-
-                // Move to next 30-minute slot
-                $currentTime->addMinutes(30);
-            }
+            // Note: Conflict checking (booked/blocked slots) is done in the service layer
+            // within a database transaction to prevent race conditions
         });
     }
 
@@ -115,13 +128,18 @@ class StoreBookingRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'start_time.required' => 'Start time is required',
-            'start_time.date_format' => 'Start time must be in format: YYYY-MM-DD HH:MM:SS',
-            'end_time.required' => 'End time is required',
-            'end_time.date_format' => 'End time must be in format: YYYY-MM-DD HH:MM:SS',
-            'end_time.after' => 'End time must be after start time',
-            'user_name.required' => 'User name is required',
-            'user_name.max' => 'User name cannot exceed 255 characters',
+            'start_time.required' => 'Началният час е задължителен',
+            'start_time.date_format' => 'Началният час трябва да бъде във формат: ГГГГ-ММ-ДД ЧЧ:ММ:СС',
+            'end_time.required' => 'Крайният час е задължителен',
+            'end_time.date_format' => 'Крайният час трябва да бъде във формат: ГГГГ-ММ-ДД ЧЧ:ММ:СС',
+            'end_time.after' => 'Крайният час трябва да бъде след началния час',
+            'user_name.required' => 'Името е задължително',
+            'user_name.min' => 'Името трябва да бъде поне 2 символа',
+            'user_name.max' => 'Името не може да надвишава 255 символа',
+            'user_name.regex' => 'Името може да съдържа само букви, интервали и тирета',
+            'invitee_emails.array' => 'Имейлите трябва да бъдат подадени като списък',
+            'invitee_emails.max' => 'Максимум 10 имейла за покана',
+            'invitee_emails.*.email' => 'Невалиден имейл адрес',
         ];
     }
 }

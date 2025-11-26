@@ -62,6 +62,7 @@ export function DailyView({ onSlotClick, currentDate, onDateChange }: DailyViewP
           <TimeSlotCard
             key={slot.hour}
             slot={slot}
+            currentDate={currentDate}
             onClick={() => onSlotClick(slot)}
           />
         ))}

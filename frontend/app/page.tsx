@@ -5,13 +5,18 @@ import { useBookingStore } from '@/store/bookingStore';
 import { bookingAPI } from '@/lib/api';
 import { formatDateToAPI } from '@/lib/utils';
 import { DailyView } from '@/components/booking/DailyView';
-import { BookingSidebar } from '@/components/booking/BookingSidebar';
+import { PopUp } from '@/components/booking/PopUp';
 import { TimeSlot } from '@/types';
 import toast, { Toaster, ToastBar } from 'react-hot-toast';
 import { X } from 'lucide-react';
 import { useSSEMultiple } from '@/hooks/useSSE';
+import HomePageV2 from '@/components/booking/HomePageV2';
 
 export default function HomePage() {
+  // Switch to V2 prototype page via .env
+  if (process.env.NEXT_PUBLIC_PAGE_VERSION === 'v2') {
+    return <HomePageV2 />;
+  }
   const {
     currentDate,
     setCurrentDate,
@@ -168,7 +173,7 @@ export default function HomePage() {
                     transition: 'background-color 0.2s',
                     color: '#64748b',
                   }}
-                  aria-label="Close notification"
+                  aria-label="Затвори известие"
                 >
                   <X size={16} />
                 </button>
@@ -193,8 +198,8 @@ export default function HomePage() {
         </div>
       </main>
 
-      {/* Sidebar for slot details */}
-      <BookingSidebar
+      {/* Popup for slot details */}
+      <PopUp
         isOpen={sidebarOpen}
         slot={selectedSlot}
         currentDate={currentDate}

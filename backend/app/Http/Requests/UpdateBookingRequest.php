@@ -50,21 +50,33 @@ class UpdateBookingRequest extends FormRequest
                 ($startTime->hour == 18 && $startTime->minute > 0)) {
                 $validator->errors()->add(
                     'start_time',
-                    'Booking must be within working hours (8:30 AM - 6:00 PM)'
+                    'Резервацията трябва да бъде в работно време (8:30 - 18:00)'
                 );
                 return;
             }
 
             // Check if new slot is already booked (excluding current booking)
+            // Uses half-open intervals [start, end) - adjacent bookings are allowed
             $bookingId = $this->route('id');
-            $existingBooking = Booking::where('start_time', $startTime)
-                ->where('id', '!=', $bookingId)
-                ->first();
+            $slotEnd = $startTime->copy()->addMinutes(30);
+
+            $existingBooking = Booking::where(function ($q) use ($startTime, $slotEnd) {
+                $q->where(function ($q2) use ($startTime, $slotEnd) {
+                    // Bookings with end_time: overlap if start < slot_end AND end > slot_start
+                    $q2->whereNotNull('end_time')
+                       ->where('start_time', '<', $slotEnd)
+                       ->where('end_time', '>', $startTime);
+                })->orWhere(function ($q2) use ($startTime) {
+                    // Legacy bookings without end_time: exact start_time match
+                    $q2->whereNull('end_time')
+                       ->where('start_time', $startTime);
+                });
+            })->where('id', '!=', $bookingId)->first();
 
             if ($existingBooking) {
                 $validator->errors()->add(
                     'start_time',
-                    'This time slot is already booked'
+                    'Този час вече е резервиран'
                 );
             }
         });
@@ -76,8 +88,8 @@ class UpdateBookingRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'start_time.date_format' => 'Start time must be in format: YYYY-MM-DD HH:MM:SS',
-            'user_name.max' => 'User name cannot exceed 255 characters',
+            'start_time.date_format' => 'Началният час трябва да бъде във формат: ГГГГ-ММ-ДД ЧЧ:ММ:СС',
+            'user_name.max' => 'Името не може да надвишава 255 символа',
         ];
     }
 }

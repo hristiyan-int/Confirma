@@ -1,37 +1,65 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useLayoutEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAdminStore } from '@/store/adminStore';
+import { rv } from '@/lib/admin-styles';
 import axios from 'axios';
 import { toast } from 'react-hot-toast';
 import { ChevronLeft } from 'lucide-react';
+import { ScreenSize } from '@/types/admin';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
 
 export default function AdminLogin() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { isAuthenticated, setAuth } = useAdminStore();
+  const { isAuthenticated, hasHydrated, setAuth } = useAdminStore();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
 
+  // Get the redirect URL from query params (set by protected pages)
+  const redirectUrl = searchParams.get('redirect') || '/admin/dashboard';
+
+  // Responsive screen size detection
+  const [screenSize, setScreenSize] = useState<ScreenSize>('md');
+
+  useLayoutEffect(() => {
+    const getScreenSize = (): ScreenSize => {
+      const width = window.innerWidth;
+      if (width >= 1280) return 'xl';
+      if (width >= 1024) return 'lg';
+      if (width >= 768) return 'md';
+      return 'sm';
+    };
+
+    const updateScreenSize = () => {
+      setScreenSize(getScreenSize());
+    };
+
+    updateScreenSize();
+    window.addEventListener('resize', updateScreenSize);
+    return () => window.removeEventListener('resize', updateScreenSize);
+  }, []);
+
+  // Wait for hydration before checking auth state
   useEffect(() => {
-    if (isAuthenticated) {
-      router.push('/admin/dashboard');
+    if (hasHydrated && isAuthenticated) {
+      router.push(redirectUrl);
     }
-  }, [isAuthenticated, router]);
+  }, [hasHydrated, isAuthenticated, router, redirectUrl]);
 
   // Show logout success toast if redirected from logout
   useEffect(() => {
     if (searchParams.get('loggedOut') === 'true') {
       toast.success('Успешно излязохте от профила');
-      // Clean up the URL
-      router.replace('/admin');
+      // Clean up the URL but preserve redirect if present
+      const newUrl = redirectUrl !== '/admin/dashboard' ? `/admin?redirect=${encodeURIComponent(redirectUrl)}` : '/admin';
+      router.replace(newUrl);
     }
-  }, [searchParams, router]);
+  }, [searchParams, router, redirectUrl]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -46,8 +74,7 @@ export default function AdminLogin() {
 
       if (response.data.success) {
         setAuth(response.data.token, response.data.user);
-        toast.success('Успешен вход!');
-        router.push('/admin/dashboard');
+        router.push(redirectUrl);
       }
     } catch (error: any) {
       // Translate common error messages to Bulgarian
@@ -75,22 +102,35 @@ export default function AdminLogin() {
   };
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center relative overflow-auto bg-[var(--background)]">
+    <div
+      suppressHydrationWarning
+      style={{
+        minHeight: '100vh',
+        width: '100%',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        position: 'relative',
+        overflow: 'auto',
+        background: 'linear-gradient(to bottom right, #C5DFF8, #D6E9F5, #E8F3F8)',
+        fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
+      }}
+    >
 
       {/* Back button */}
       <button
         onClick={() => router.push('/')}
         style={{
           position: 'absolute',
-          top: '1.5rem',
-          left: '1.5rem',
+          top: rv(screenSize, '0.5rem', '0.75rem', '1rem', '1.25rem') as string,
+          left: rv(screenSize, '0.5rem', '0.75rem', '1rem', '1.25rem') as string,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          padding: '0.875rem',
+          padding: rv(screenSize, '0.375rem', '0.5rem', '0.625rem', '0.75rem') as string,
           backgroundColor: 'rgba(255, 255, 255, 0.9)',
           border: '1px solid rgba(255, 255, 255, 0.6)',
-          borderRadius: '1rem',
+          borderRadius: rv(screenSize, '0.375rem', '0.5rem', '0.625rem', '0.75rem') as string,
           color: '#5B9FED',
           cursor: 'pointer',
           transition: 'all 200ms',
@@ -109,27 +149,40 @@ export default function AdminLogin() {
           e.currentTarget.style.boxShadow = '0 4px 12px rgba(0, 0, 0, 0.08)';
         }}
       >
-        <ChevronLeft style={{ width: '1.75rem', height: '1.75rem' }} />
+        <ChevronLeft style={{ width: rv(screenSize, '0.75rem', '0.875rem', '1rem', '1.125rem') as string, height: rv(screenSize, '0.75rem', '0.875rem', '1rem', '1.125rem') as string }} />
       </button>
 
       {/* Login card */}
-      <div className="relative z-10 w-full max-w-md mx-4">
+      <div
+        style={{
+          position: 'relative',
+          zIndex: 10,
+          width: '100%',
+          maxWidth: rv(screenSize, '100%', '18rem', '22rem', '26rem') as string,
+          margin: rv(screenSize, '0 0.5rem', '0 0.75rem', '0 1rem', '0 1.25rem') as string,
+        }}
+      >
         <div
-          className="rounded-3xl shadow-2xl"
           style={{
             backgroundColor: 'white',
-            padding: '2.5rem',
+            borderRadius: rv(screenSize, '0.75rem', '1rem', '1.25rem', '1.5rem') as string,
+            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
+            padding: rv(screenSize, '0.75rem', '1.25rem', '1.75rem', '2.25rem') as string,
           }}
         >
           {/* Header */}
-          <div className="text-center" style={{ marginBottom: '2rem' }}>
+          <div style={{ textAlign: 'center', marginBottom: rv(screenSize, '0.75rem', '1rem', '1.25rem', '1.5rem') as string }}>
             <h1
-              className="font-bold text-gray-900"
-              style={{ fontSize: '2rem', marginBottom: '0.5rem' }}
+              style={{
+                fontWeight: 700,
+                color: '#111827',
+                fontSize: rv(screenSize, '1rem', '1.25rem', '1.5rem', '1.75rem') as string,
+                marginBottom: rv(screenSize, '0.25rem', '0.3125rem', '0.375rem', '0.5rem') as string,
+              }}
             >
               Добре дошли
             </h1>
-            <p className="text-gray-500" style={{ fontSize: '0.875rem' }}>
+            <p style={{ color: '#6b7280', fontSize: rv(screenSize, '0.5rem', '0.625rem', '0.75rem', '0.875rem') as string }}>
               Влезте в акаунта си, за да продължите
             </p>
           </div>
@@ -137,11 +190,16 @@ export default function AdminLogin() {
           {/* Form */}
           <form onSubmit={handleSubmit}>
             {/* Username field */}
-            <div style={{ marginBottom: '1.5rem' }}>
+            <div style={{ marginBottom: rv(screenSize, '0.5rem', '0.75rem', '1rem', '1.25rem') as string }}>
               <label
                 htmlFor="username"
-                className="block text-gray-700"
-                style={{ fontSize: '0.875rem', fontWeight: 500, marginBottom: '0.5rem' }}
+                style={{
+                  display: 'block',
+                  color: '#374151',
+                  fontSize: rv(screenSize, '0.5rem', '0.625rem', '0.75rem', '0.875rem') as string,
+                  fontWeight: 500,
+                  marginBottom: rv(screenSize, '0.25rem', '0.3125rem', '0.375rem', '0.5rem') as string,
+                }}
               >
                 Потребителско име
               </label>
@@ -154,24 +212,30 @@ export default function AdminLogin() {
                 onChange={(e) => setUsername(e.target.value)}
                 style={{
                   width: '100%',
-                  padding: '0.75rem 1rem',
+                  padding: rv(screenSize, '0.375rem 0.5rem', '0.5rem 0.625rem', '0.625rem 0.75rem', '0.75rem 1rem') as string,
                   backgroundColor: 'white',
                   border: '1px solid #e5e7eb',
-                  borderRadius: '0.75rem',
-                  fontSize: '1rem',
+                  borderRadius: rv(screenSize, '0.25rem', '0.375rem', '0.5rem', '0.625rem') as string,
+                  fontSize: rv(screenSize, '0.625rem', '0.75rem', '0.875rem', '1rem') as string,
                   color: '#111827',
                   outline: 'none',
+                  boxSizing: 'border-box',
                 }}
                 placeholder="Въведете потребителско име"
               />
             </div>
 
             {/* Password field */}
-            <div style={{ marginBottom: '1.5rem' }}>
+            <div style={{ marginBottom: rv(screenSize, '0.5rem', '0.75rem', '1rem', '1.25rem') as string }}>
               <label
                 htmlFor="password"
-                className="block text-gray-700"
-                style={{ fontSize: '0.875rem', fontWeight: 500, marginBottom: '0.5rem' }}
+                style={{
+                  display: 'block',
+                  color: '#374151',
+                  fontSize: rv(screenSize, '0.5rem', '0.625rem', '0.75rem', '0.875rem') as string,
+                  fontWeight: 500,
+                  marginBottom: rv(screenSize, '0.25rem', '0.3125rem', '0.375rem', '0.5rem') as string,
+                }}
               >
                 Парола
               </label>
@@ -184,13 +248,14 @@ export default function AdminLogin() {
                 onChange={(e) => setPassword(e.target.value)}
                 style={{
                   width: '100%',
-                  padding: '0.75rem 1rem',
+                  padding: rv(screenSize, '0.375rem 0.5rem', '0.5rem 0.625rem', '0.625rem 0.75rem', '0.75rem 1rem') as string,
                   backgroundColor: 'white',
                   border: '1px solid #e5e7eb',
-                  borderRadius: '0.75rem',
-                  fontSize: '1rem',
+                  borderRadius: rv(screenSize, '0.25rem', '0.375rem', '0.5rem', '0.625rem') as string,
+                  fontSize: rv(screenSize, '0.625rem', '0.75rem', '0.875rem', '1rem') as string,
                   color: '#111827',
                   outline: 'none',
+                  boxSizing: 'border-box',
                 }}
                 placeholder="Въведете парола"
               />
@@ -202,15 +267,23 @@ export default function AdminLogin() {
               disabled={isLoading}
               style={{
                 width: '100%',
-                padding: '0.875rem 1rem',
+                padding: rv(screenSize, '0.375rem 0.5rem', '0.5rem 0.625rem', '0.625rem 0.75rem', '0.75rem 1rem') as string,
                 backgroundColor: '#5B9FED',
                 color: 'white',
                 fontWeight: 500,
-                borderRadius: '0.75rem',
+                borderRadius: rv(screenSize, '0.25rem', '0.375rem', '0.5rem', '0.625rem') as string,
                 border: 'none',
                 cursor: isLoading ? 'not-allowed' : 'pointer',
                 opacity: isLoading ? 0.5 : 1,
-                fontSize: '1rem',
+                fontSize: rv(screenSize, '0.625rem', '0.75rem', '0.875rem', '1rem') as string,
+                boxShadow: '0 4px 12px rgba(91, 159, 237, 0.25)',
+                transition: 'background-color 200ms',
+              }}
+              onMouseEnter={(e) => {
+                if (!isLoading) e.currentTarget.style.backgroundColor = '#4A8FDC';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.backgroundColor = '#5B9FED';
               }}
             >
               {isLoading ? 'Влизане...' : 'Вход'}
@@ -218,9 +291,9 @@ export default function AdminLogin() {
           </form>
 
           {/* Error message */}
-          <div className="text-center" style={{ marginTop: '1.5rem', minHeight: '1.5rem' }}>
+          <div style={{ textAlign: 'center', marginTop: rv(screenSize, '0.5rem', '0.75rem', '1rem', '1.25rem') as string, minHeight: rv(screenSize, '0.75rem', '1rem', '1.25rem', '1.5rem') as string }}>
             {error && (
-              <p className="text-red-500" style={{ fontSize: '0.875rem', fontWeight: 500 }}>
+              <p style={{ color: '#ef4444', fontSize: rv(screenSize, '0.5rem', '0.625rem', '0.75rem', '0.875rem') as string, fontWeight: 500 }}>
                 {error}
               </p>
             )}
